@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MathApp v2.2 - Guru & Murid</title>
+<style>
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; padding: 20px; background-color: #eef2f7; }
+.container { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 450px; text-align: center; }
+h2 { color: #333; margin-bottom: 5px; }
+.subtitle { color: #666; font-size: 14px; margin-bottom: 20px; }
+button { width: 100%; padding: 12px; margin: 10px 0; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: bold; transition: 0.3s; }
+button:hover { opacity: 0.8; }
+.btn-guru { background-color: #4A90E2; color: white; }
+.btn-murid { background-color: #50C878; color: white; }
+.btn-kembali { background-color: #6c757d; color: white; }
+.hidden { display: none; }
+textarea, input { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid #ddd; box-sizing: border-box; font-family: inherit; }
+.pertanyaan-box { background: #fff9c4; padding: 20px; border-radius: 10px; margin: 15px 0; border-left: 5px solid #fbc02d; font-size: 18px; font-weight: bold; min-height: 50px; }
+#status-jawaban { font-weight: bold; margin-top: 10px; padding: 10px; border-radius: 5px; }
+.benar { background-color: #d4edda; color: #155724; }
+.salah { background-color: #f8d7da; color: #721c24; }
+
+/* Gaya Rekap Jawaban Guru */
+.rekap-box { text-align: left; margin-top: 20px; border-top: 2px solid #eee; padding-top: 10px; }
+.rekap-item { padding: 8px; border-bottom: 1px solid #f0f0f0; font-size: 14px; display: flex; justify-content: space-between; }
+.badge-benar { color: #28a745; font-weight: bold; }
+.badge-salah { color: #dc3545; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="container">
+<!-- MENU UTAMA -->
+<div id="menu-utama">
+<h2>MathApp v2.2</h2>
+<p class="subtitle">Aplikasi Kuis Matematika Real-Time</p>
+<button class="btn-guru" onclick="tampilLayar('panel-guru')">MASUK SEBAGAI GURU</button>
+<button class="btn-murid" onclick="tampilLayar('panel-murid')">MASUK SEBAGAI MURID</button>
+</div>
+
+<!-- PANEL GURU -->
+<div id="panel-guru" class="hidden">
+<h3>Panel Guru</h3>
+<textarea id="input-pertanyaan" placeholder="Tulis soal (Contoh: Berapa 25 x 4?)"></textarea>
+<input type="number" id="kunci-jawaban" placeholder="Kunci Jawaban (Angka)">
+<button class="btn-guru" onclick="kirimSoal()">PUBLIKASIKAN SOAL</button>
+
+<div class="rekap-box">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+<h4 style="margin: 0;">Jawaban Masuk:</h4>
+<button onclick="hapusData()" style="width: auto; margin: 0; padding: 5px 10px; background: #ff4757; color: white; font-size: 11px;">Reset Data</button>
+</div>
+<div id="daftar-jawaban">Belum ada siswa yang menjawab...</div>
+</div>
+<hr>
+<button class="btn-kembali" onclick="tampilLayar('menu-utama')">Keluar ke Menu</button>
+</div>
+
+<!-- PANEL MURID -->
+<div id="panel-murid" class="hidden">
+<h3>Panel Murid</h3>
+<input type="text" id="nama-murid" placeholder="Nama Lengkap Kamu">
+<div id="display-pertanyaan" class="pertanyaan-box">Menunggu soal dari guru...</div>
+<input type="number" id="jawaban-murid" placeholder="Jawaban Kamu (Angka)">
+<button class="btn-murid" onclick="periksaJawaban()">KIRIM JAWABAN</button>
+<div id="status-jawaban" class="hidden"></div>
+<button class="btn-kembali" onclick="tampilLayar('menu-utama')">Kembali</button>
+</div>
+</div>
+
+<script>
+// PENGATURAN
+const PASSWORD_GURU = "admin123"; // Ganti password di sini
+
+// NAVIGASI LAYAR
+function tampilLayar(idLayar) {
+// Cek Keamanan Panel Guru
+if (idLayar === 'panel-guru') {
+const konfirmasi = prompt("Masukkan Password Guru untuk masuk:");
+if (konfirmasi !== PASSWORD_GURU) {
+alert("Password Salah! Akses ditolak.");
+return;
+}
+}
+
+// Sembunyikan semua layar
+document.getElementById('menu-utama').classList.add('hidden');
+document.getElementById('panel-guru').classList.add('hidden');
+document.getElementById('panel-murid').classList.add('hidden');
+
+// Tampilkan layar yang dipilih
+document.getElementById(idLayar).classList.remove('hidden');
+
+// Jalankan sistem sinkronisasi
+if(idLayar === 'panel-murid') mulaiSinkronisasiMurid();
+if(idLayar === 'panel-guru') mulaiSinkronisasiGuru();
+}
+
+// --- LOGIKA GURU ---
+function kirimSoal() {
+const soal = document.getElementById('input-pertanyaan').value;
+const kunci = document.getElementById('kunci-jawaban').value;
+
+if(soal && kunci) {
+localStorage.setItem('soalAktif', soal);
+localStorage.setItem('kunciAktif', kunci);
+// Setiap kirim soal baru, daftar jawaban lama bisa direset atau tetap (di sini kita reset)
+localStorage.setItem('listJawaban', JSON.stringify([]));
+updateDaftarJawaban();
+alert("Soal berhasil diterbitkan!");
+} else {
+alert("Harap isi soal dan kunci jawaban dengan benar.");
+}
+}
+
+function mulaiSinkronisasiGuru() {
+// Refresh daftar jawaban setiap 1 detik
+setInterval(() => {
+updateDaftarJawaban();
+}, 1000);
+}
+
+function updateDaftarJawaban() {
+const listData = JSON.parse(localStorage.getItem('listJawaban')) || [];
+const container = document.getElementById('daftar-jawaban');
+
+if(listData.length === 0) {
+container.innerHTML = "<small style='color:gray'>Belum ada jawaban...</small>";
+return;
+}
+
+container.innerHTML = listData.map(item => `
+<div class="rekap-item">
+<span><strong>${item.nama}</strong>: ${item.jawaban}</span>
+<span class="${item.status === 'benar' ? 'badge-benar' : 'badge-salah'}">
+${item.status === 'benar' ? '✓ Benar' : '✗ Salah'}
+</span>
+</div>
+`).join('');
+}
+
+function hapusData() {
+if(confirm("Hapus semua rekap jawaban siswa?")) {
+localStorage.setItem('listJawaban', JSON.stringify([]));
+updateDaftarJawaban();
+}
+}
+
+// --- LOGIKA MURID ---
+function mulaiSinkronisasiMurid() {
+setInterval(() => {
+const soal = localStorage.getItem('soalAktif');
+if(soal) {
+document.getElementById('display-pertanyaan').innerText = soal;
+}
+}, 1000);
+}
+
+function periksaJawaban() {
+const nama = document.getElementById('nama-murid').value;
+const jawabanInput = document.getElementById('jawaban-murid').value;
+const kunciBenar = localStorage.getItem('kunciAktif');
+const statusDiv = document.getElementById('status-jawaban');
+
+if(!nama || !jawabanInput) {
+alert("Lengkapi nama dan jawabanmu!");
+return;
+}
+
+statusDiv.classList.remove('hidden', 'benar', 'salah');
+let statusKuis = "";
+
+if(jawabanInput === kunciBenar) {
+statusDiv.innerText = "✅ Mantap! Jawaban kamu BENAR.";
+statusDiv.classList.add('benar');
+statusKuis = "benar";
+} else {
+statusDiv.innerText = "❌ Sayang sekali, jawabanmu SALAH.";
+statusDiv.classList.add('salah');
+statusKuis = "salah";
+}
+
+// Kirim data ke "Server" (LocalStorage) agar Guru bisa lihat
+const dataSekarang = JSON.parse(localStorage.getItem('listJawaban')) || [];
+
+// Update jika nama yang sama menjawab lagi, atau tambah baru
+const indexSiswa = dataSekarang.findIndex(item => item.nama.toLowerCase() === nama.toLowerCase());
+if(indexSiswa > -1) {
+dataSekarang[indexSiswa] = { nama, jawaban: jawabanInput, status: statusKuis };
+} else {
+dataSekarang.push({ nama, jawaban: jawabanInput, status: statusKuis });
+}
+
+localStorage.setItem('listJawaban', JSON.stringify(dataSekarang));
+}
+</script>
+
+</body>
+</html>
